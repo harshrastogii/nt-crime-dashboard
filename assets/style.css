@@ -351,3 +351,33 @@ button:focus-visible, a:focus-visible, .dash-dropdown:focus-visible {
    drawn wide (e.g. before a phone rotates) holds its card open at that width,
    and Plotly, measuring the card, keeps drawing it wide. */
 .tca-row > *, .tca-hero-grid > *, .tca-card-body, .tca-map-wrap, .tca-hot { min-width: 0; }
+
+/* ---- card rows: charts side by side end level ---------------------------
+   Cards in a row stretch to the same height. Any spare height goes between a
+   card's heading and its chart, never as an empty band under the chart. */
+.tca-row > .tca-card { display: flex; flex-direction: column; }
+.tca-row > .tca-card > .tca-card-head { margin-bottom: auto; }
+.tca-row-places { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.tca-card-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
+/* takeaways: a full-width card, the summary beside the how-to steps */
+.tca-title-icon { display: flex; align-items: center; gap: 10px; }
+.tca-insight-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 10px 32px;
+                    padding: 12px 28px 24px; align-items: start; }
+.tca-insight .tca-insight-grid ul { padding: 0; }
+.tca-insight-grid .tca-steps { padding: 6px 0 0; }
+.tca-insight li.is-near { color: #fff; }
+.tca-insight li.is-near b { color: var(--accent-2); }
+.tca-near { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
+.tca-near-btn { padding: 0 20px 0 16px; }
+.tca-near-btn img { width: 16px; height: 16px; }
+.tca-geo-status { font-size: 12.5px; line-height: 1.4; color: var(--mute); max-width: 280px; text-align: right; }
+.tca-geo-status:empty { display: none; }
+
+/* replay play/pause */
+.tca-play-btn { padding: 0 20px 0 17px; }
+.tca-play-btn .when-playing { display: none; }
+.tca-play-btn.is-playing { background: #fff; color: #0b0b0b; border-color: #fff; }
+.tca-play-btn.is-playing .when-playing { display: inline; }
+.tca-play-btn.is-playing .when-paused { display: none; }
+.tca-play-btn.is-playing img { filter: invert(1); }

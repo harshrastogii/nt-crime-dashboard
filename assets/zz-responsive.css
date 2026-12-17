@@ -10,6 +10,7 @@
 }
 
 @media (max-width: 1100px) {
+  .tca-insight-grid { grid-template-columns: 1fr; }
   .tca-hero-grid { grid-template-columns: 1fr; }
   .tca-total-label { margin-top: 6px; }
   .tca-tiles { grid-template-columns: repeat(4, 1fr); margin-top: 28px; }
@@ -21,7 +22,7 @@
 @media (max-width: 820px) {
   .tca-frame { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
   .tca-page { border-radius: 0; padding: 16px 14px 24px; }
-  .tca-row-2, .tca-row-3 { grid-template-columns: 1fr; }
+  .tca-row-2, .tca-row-3, .tca-row-places { grid-template-columns: 1fr; }
   .tca-tiles { grid-template-columns: 1fr 1fr; }
   .tca-hero-head, .tca-card-head { padding: 20px 20px 0; }
   .tca-hero-grid { padding: 18px 16px 16px; gap: 18px; }
@@ -83,6 +84,15 @@
   .tca-map-wrap { margin: 14px 10px 10px; }
   .tca-ibtn { width: 44px; height: 44px; }
   .tca-row { gap: 12px; margin-bottom: 12px; }
+  .tca-insight > .tca-card-head { flex-wrap: wrap; }
+  .tca-near { align-items: stretch; width: 100%; }
+  .tca-near-btn { justify-content: center; height: 44px; }
+  .tca-geo-status { text-align: left; max-width: none; }
+  .tca-insight-grid { padding: 10px 18px 18px; }
+  .tca-play-btn { height: 44px; padding: 0 16px 0 14px; }
+  /* the "you can click this chart" marker is a hint for mouse users; on a
+     phone it only takes room from the card title */
+  .tca-card-actions .tca-ibtn.is-static { display: none; }
 
   /* header */
   .tca-top { gap: 10px; margin-bottom: 12px; }

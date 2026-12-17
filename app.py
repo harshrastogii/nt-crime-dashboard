@@ -127,10 +127,11 @@ HOVER=dict(bgcolor=DARK, bordercolor="#2b2b2b", font=dict(color="#fff", size=12,
 pio.templates["nt"]=go.layout.Template(layout=dict(
     font=dict(family=FONT, color=INK, size=13),
     paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", colorway=[ACCENT,SUN,GOOD,WHITE],
+    # A transparent tick mark is a fixed gap between every label and its bar or line.
     xaxis=dict(gridcolor=GRID, zerolinecolor=GRID, linecolor=GRID, tickfont=dict(color=MUTE, size=11.5),
-               title_font=dict(color=MUTE, size=12)),
+               title_font=dict(color=MUTE, size=12), ticks="outside", ticklen=6, tickcolor="rgba(0,0,0,0)"),
     yaxis=dict(gridcolor=GRID, zerolinecolor=GRID, linecolor=GRID, tickfont=dict(color=MUTE, size=11.5),
-               title_font=dict(color=MUTE, size=12)),
+               title_font=dict(color=MUTE, size=12), ticks="outside", ticklen=10, tickcolor="rgba(0,0,0,0)"),
     legend=dict(font=dict(color=INK2, size=12), bgcolor="rgba(0,0,0,0)"),
     hoverlabel=HOVER,
 ))
@@ -167,9 +168,10 @@ def icon(name, size=18, cls=None):
 def ibtn(name, title, **kw):
     return html.Button(icon(name), title=title, **{"aria-label": title}, className="tca-ibtn", **kw)
 
-def card(gid, title, sub, clickable=False, extra=None, section=None, map_card=False):
+def card(gid, title, sub, clickable=False, extra=None, section=None, map_card=False, actions=None):
     """A chart card: heading, one-line explanation, a round marker on the
-    right saying whether the chart can be clicked, then the chart."""
+    right saying whether the chart can be clicked (after any action buttons),
+    then the chart."""
     graph=dcc.Graph(id=gid, config={"displayModeBar":False})
     marker=html.Span(icon("pointer" if clickable else "bars", 17), className="tca-ibtn is-static",
                      title="Click a place to focus on it" if clickable else "")
@@ -178,7 +180,7 @@ def card(gid, title, sub, clickable=False, extra=None, section=None, map_card=Fa
         html.Div(className="tca-card-head", children=[
             html.Div([html.H3(title, id=f"h-{gid}", className="tca-card-title"),
                       html.P(sub, className="tca-card-sub"), *(extra or [])]),
-            marker]),
+            html.Div(className="tca-card-actions", children=[*(actions or []), marker])]),
         html.Div(graph, className="tca-map-wrap" if map_card else "tca-card-body")])
 
 def step(ic, title, text):
@@ -273,18 +275,36 @@ watch=html.Div(className="tca-card tca-watch", children=[
     html.A(icon("chevron-right"), href="#places", className="tca-ibtn", title="Every place, ranked",
            **{"aria-label":"Every place, ranked"})])
 
-insight=html.Div(className="tca-card tca-insight", children=[
+# Coordinates of every mapped place, for "Near me". The nearest place is worked
+# out in the browser, so the visitor's location never leaves their device; only
+# the place name comes back to the server.
+PLACE_XY=[[n,round(float(r.lat),4),round(float(r.lon),4)]
+          for n,r in df.groupby("Location")[["lat","lon"]].first().dropna().iterrows() if n in LOCATIONS]
+
+insight=html.Div(id="takeaways", className="tca-card tca-insight", children=[
     html.Div(className="tca-card-head", children=[
-        html.Div([html.H3([icon("sparkle", 17), "Key takeaways"], className="tca-card-title",
-                          style={"display":"flex","alignItems":"center","gap":"10px"}),
-                  html.P("Plain-English summary. Updates with every filter.", className="tca-card-sub")])]),
-    html.Ul(id="insight"),
-    html.Div(className="tca-steps", children=[
-        step("calendar","Choose a period","Drag the slider, or use the tabs above the trend."),
-        step("pointer","Click any place","A bar, bubble, heatmap row or town focuses the page."),
-        step("play","Press play","Replay every year since 2008 and watch rankings shift.")])])
+        html.Div([html.H3([icon("sparkle", 17), "Key takeaways"], className="tca-card-title tca-title-icon"),
+                  html.P("Plain-English summary. Updates with every filter, or for the place nearest you.",
+                         className="tca-card-sub")]),
+        html.Div(className="tca-near", children=[
+            html.Button([icon("pin", 16), "Near me"], id="near-me", className="tca-pill-btn tca-near-btn",
+                        title="Focus on the place nearest you. Your location is used in this browser only."),
+            html.Span(id="geo-status", className="tca-geo-status", role="status")])]),
+    html.Div(className="tca-insight-grid", children=[
+        html.Ul(id="insight"),
+        html.Div(className="tca-steps", children=[
+            step("calendar","Choose a period","Drag the slider, or use the tabs above the trend."),
+            step("pointer","Click any place","A bar, bubble, heatmap row or town focuses the page."),
+            step("pin","Near me","Focus on the place nearest you; your location stays on your device.")])])])
 
 PHONE_PX=720   # below this width the charts switch to their phone layouts
+PLACES_H=440   # desktop height of the ranking and the map, side by side
+# Where the map starts, and where its reset button returns it. Phones are
+# zoomed out so the whole Territory fits the narrow width.
+MAP_VIEW={"phone":{"zoom":3.85,"center":{"lat":-19.0,"lon":133.5}},
+          "desk":{"zoom":4.2,"center":{"lat":-18.2,"lon":133.6}}}
+PATTERNS_H=460   # desktop height of the months chart and the alcohol/DV chart
+YOY_MIN=30     # fewest offences in the earlier year for a year-on-year % to be shown
 
 def _is_phone():
     """A first guess from the browser's user agent, so a phone gets phone
@@ -296,7 +316,8 @@ def _is_phone():
 def serve_layout():
     phone=_is_phone()
     return html.Div(className="tca-frame", **{"data-phone":"1" if phone else "0"}, children=[
-        dcc.Store(id="vw", data=phone), PAGE])
+        dcc.Store(id="vw", data=phone), dcc.Store(id="geo"), dcc.Store(id="place-xy", data=PLACE_XY),
+        dcc.Store(id="map-view", data=MAP_VIEW), PAGE])
 
 PAGE=html.Div(className="tca-page", children=[
     header,
@@ -304,18 +325,24 @@ PAGE=html.Div(className="tca-page", children=[
     hero,
     html.Div(style={"height":"18px"}),
     watch,
-    html.Div(id="places", className="tca-row tca-row-3 tca-section", children=[
-        card("g-rank","Where crime hits hardest","Click a bar to focus on that place.",clickable=True),
-        card("g-map","Crime across the Territory",
-             "Bubble size is offences; colour is the rate per 1,000 residents a year. Grey: no reliable population.",
-             clickable=True, map_card=True),
-        insight]),
+    html.Div(id="places", className="tca-section", children=[
+        html.Div(className="tca-row tca-row-places", children=[
+            card("g-rank","Where crime hits hardest","Click a bar to focus on that place.",clickable=True),
+            card("g-map","Crime across the Territory",
+                 "Bubble size is offences; colour is the rate per 1,000 residents a year. Grey: no reliable population.",
+                 clickable=True, map_card=True,
+                 actions=[ibtn("reset","Reset the map view",id="map-reset")])]),
+        html.Div(className="tca-row", children=[insight])]),
     html.Div(id="change", className="tca-row tca-row-2 tca-section", children=[
-        card("g-replay","Replay the years","Press play to watch each place's rate year by year. Bars keep their positions so you can follow one place.",clickable=True),
-        card("g-yoy","Year-on-year change by place","Green fell, red rose, comparing the same months of the latest two years.",clickable=True)]),
+        card("g-replay","Replay the years","Each place's rate, year by year, with every place kept in the same row.",
+             clickable=True,
+             actions=[html.Button([icon("play",15,"when-paused"),icon("pause",15,"when-playing"),
+                                   html.Span("Play",className="when-paused"),html.Span("Pause",className="when-playing")],
+                                  id="replay-play",className="tca-pill-btn tca-play-btn",title="Play the years")]),
+        card("g-yoy","Year-on-year change by place","Green fell, red rose: the same months of the latest two years.",clickable=True)]),
     html.Div(id="patterns", className="tca-row tca-row-2 tca-section", children=[
         card("g-season","Which months are busiest","100 is an average month. Above 100 is busier than usual."),
-        card("g-alcdv","Alcohol and domestic violence","Offences where alcohol or domestic violence was involved, by place.",clickable=True)]),
+        card("g-alcdv","Alcohol and domestic violence","Offences involving alcohol or domestic violence, for the 12 places with the most DV offences.",clickable=True)]),
     html.Div(className="tca-row", children=[card("g-mix","Each place's crime fingerprint",
         "Share of each place's offences by type. Brighter cells are a bigger share. Places are ordered by total offences; click a row to focus.",
         clickable=True, section="fingerprint")]),
@@ -352,6 +379,72 @@ app.clientside_callback(
     Output("filters-panel","className"), Output("filters-btn","className"),
     Input("filters-btn","n_clicks"), State("filters-panel","className"), prevent_initial_call=True)
 
+# Put the map back where it started after the visitor has zoomed or dragged it.
+app.clientside_callback(
+    """function(n, views, phone) {
+        var gd = document.querySelector('#g-map .js-plotly-plot'), v = views && views[phone ? 'phone' : 'desk'];
+        if (n && gd && v && window.Plotly) {
+            Plotly.relayout(gd, {'map.center': {lat: v.center.lat, lon: v.center.lon}, 'map.zoom': v.zoom,
+                                 'map.bearing': 0, 'map.pitch': 0});
+        }
+        return window.dash_clientside.no_update;
+    }""",
+    Output("map-reset","title"), Input("map-reset","n_clicks"), State("map-view","data"), State("vw","data"),
+    prevent_initial_call=True)
+
+# "Near me": the browser asks for the visitor's position and picks the nearest
+# mapped place itself; only that place's name and the distance reach the server.
+app.clientside_callback(
+    """function(n, places) {
+        var dc = window.dash_clientside, say = function (t) { dc.set_props('geo-status', {children: t}); };
+        if (!n) { return dc.no_update; }
+        if (!navigator.geolocation) { say("This browser can't share a location."); return dc.no_update; }
+        say('Finding the nearest place…');
+        navigator.geolocation.getCurrentPosition(function (pos) {
+            var la = pos.coords.latitude, lo = pos.coords.longitude, best = null, rad = Math.PI / 180;
+            (places || []).forEach(function (p) {
+                var dLa = (p[1] - la) * rad, dLo = (p[2] - lo) * rad;
+                var h = Math.pow(Math.sin(dLa / 2), 2) + Math.cos(la * rad) * Math.cos(p[1] * rad) * Math.pow(Math.sin(dLo / 2), 2);
+                var km = 12742 * Math.asin(Math.sqrt(h));
+                if (!best || km < best.km) { best = {place: p[0], km: Math.round(km)}; }
+            });
+            if (!best) { say('No mapped places to compare with.'); return; }
+            say('');
+            best.at = Date.now();
+            dc.set_props('geo', {data: best});
+        }, function (err) {
+            say(err.code === 1 ? 'Location access was declined. Allow it for this site to use Near me.'
+                               : 'Your location could not be found. Try again in a moment.');
+        }, {enableHighAccuracy: false, timeout: 12000, maximumAge: 600000});
+        return dc.no_update;
+    }""",
+    Output("near-me","title"), Input("near-me","n_clicks"), State("place-xy","data"), prevent_initial_call=True)
+
+# Play/pause for the year replay, as a proper button in the card head instead
+# of Plotly's own buttons crowding the bottom of the chart.
+app.clientside_callback(
+    """function(n) {
+        var dc = window.dash_clientside, gd = document.querySelector('#g-replay .js-plotly-plot');
+        var btn = 'tca-pill-btn tca-play-btn';
+        if (!n || !gd || !window.Plotly || !gd._transitionData || !gd._transitionData._frames.length) { return btn; }
+        if (gd.dataset.playing === '1') {
+            gd.dataset.playing = '0';
+            Plotly.animate(gd, [null], {mode: 'immediate', frame: {duration: 0, redraw: false}, transition: {duration: 0}});
+            return btn;
+        }
+        var frames = gd._transitionData._frames.map(function (f) { return f.name; });
+        var sl = gd._fullLayout.sliders && gd._fullLayout.sliders[0];
+        var at = sl ? sl.active : 0;
+        // From the last year, start again from the first.
+        var seq = at >= frames.length - 1 ? frames : frames.slice(at + 1);
+        gd.dataset.playing = '1';
+        var done = function () { gd.dataset.playing = '0'; dc.set_props('replay-play', {className: btn}); };
+        Plotly.animate(gd, seq, {mode: 'immediate', frame: {duration: 1000, redraw: false},
+                                 transition: {duration: 600, easing: 'cubic-in-out'}}).then(done, done);
+        return btn + ' is-playing';
+    }""",
+    Output("replay-play","className"), Input("replay-play","n_clicks"), prevent_initial_call=True)
+
 @app.callback(Output("f-period","value"),
     Input("p-all","n_clicks"),Input("p-old","n_clicks"),Input("p-new","n_clicks"),Input("reset","n_clicks"),
     prevent_initial_call=True)
@@ -367,13 +460,16 @@ CLICK_SOURCES={"g-rank":"y","g-map":"text","g-replay":"y","g-yoy":"y","g-alcdv":
 
 @app.callback(Output("f-focus","value"),
     *[Input(gid,"clickData") for gid in CLICK_SOURCES],*[Input(w,"n_clicks") for w in WATCH_IDS],
-    Input("reset","n_clicks"),Input("focus-clear","n_clicks"),
+    Input("reset","n_clicks"),Input("focus-clear","n_clicks"),Input("geo","data"),
     State("f-focus","value"),prevent_initial_call=True)
 def click_focus(*args):
     """Clicking a place in any chart or the town strip focuses the page on
     it; clicking the focused place again, or the clear button, returns to the
     whole Territory."""
     current=args[-1]; src=dash.ctx.triggered_id
+    if src=="geo":
+        geo=dash.ctx.triggered[0]["value"] or {}
+        return geo.get("place") if geo.get("place") in LOCATIONS else current
     if src in WATCH_IDS:
         if not dash.ctx.triggered[0]["value"]: return current
         loc=WATCH[WATCH_IDS.index(src)][0]
@@ -466,6 +562,14 @@ def for_touch(fig):
         elif "colorbar" in js.get("marker", {}): tr.marker.colorbar.tickfont.size = 12
     return fig
 
+def name_margin(names, size=12.5):
+    """Left margin for a column of place names, from the longest name. Plotly's
+    automargin measures the labels as soon as a chart draws, which can be before
+    the Manrope web font has loaded; the narrower fallback font then leaves the
+    longest name cut off. Sizing from the text itself does not depend on that."""
+    longest=max((len(str(n)) for n in names), default=0)
+    return int(longest*size*0.56)+16
+
 def edge_anchor(x, xs):
     """Anchor a label so it stays inside a narrow chart near either edge."""
     if not len(xs): return "center"
@@ -495,8 +599,8 @@ def location_table(d, nmon):
     Output("insight","children"),Output("g-trend","figure"),Output("g-rank","figure"),Output("g-map","figure"),
     Output("g-replay","figure"),Output("g-yoy","figure"),Output("g-alcdv","figure"),Output("g-season","figure"),Output("g-mix","figure"),
     Input("f-period","value"),Input("f-loc","value"),Input("f-crime","value"),Input("f-mode","value"),
-    Input("f-month","value"),Input("f-focus","value"),Input("vw","data"))
-def update(period,locs,crimes,mode,months,focus,phone=False):
+    Input("f-month","value"),Input("f-focus","value"),Input("vw","data"),State("geo","data"))
+def update(period,locs,crimes,mode,months,focus,phone=False,geo=None):
     lo,hi=period
     crosses_sel=lo<CUT<=hi
     nsel=len(window_months(lo,hi,months))
@@ -546,6 +650,15 @@ def update(period,locs,crimes,mode,months,focus,phone=False):
 
     # ---- plain-English takeaways ----
     ins=[]
+    if focus and geo and geo.get("place")==focus:
+        km=geo.get("km",0)
+        ins.append(html.Li(className="is-near", children=(
+            ["You are in or close to ",html.B(focus),", so the figures below describe it."]
+            if km<15 else
+            [html.B(focus)," is the nearest place in this data to you, about ",html.B(f"{km:,} km")," away."]
+            if km<=250 else
+            ["You appear to be outside the Northern Territory. The nearest place in this data is ",html.B(focus),
+             f", about {km:,} km away, so these figures describe it rather than where you are."])))
     if cw and s0:
         ins.append(html.Li([f"Recorded offences in {place} ",html.B(f"{'fell' if yoy<0 else 'rose'} {abs(yoy):.0f}%"),
             f" from {Y0} to {Y1}"+(f" ({span(cms)})" if len(cms)<12 else "")
@@ -697,8 +810,8 @@ def update(period,locs,crimes,mode,months,focus,phone=False):
             hovertemplate="<b>%{x:,.0f}</b> "+("per 1,000 a year" if mode=="rate" else "offences")+"<br>%{y}<extra></extra>"))
         # Phones: the margin is sized to the place names (automargin) rather than
         # a fixed desktop width, so the bars get the rest of the screen.
-        fig_rank.update_layout(template=T,height=34*len(gr)+40 if phone else 418,
-            margin=dict(l=6,r=44,t=6,b=28) if phone else dict(l=124,r=56,t=6,b=30),bargap=0.34,
+        fig_rank.update_layout(template=T,height=34*len(gr)+40 if phone else PLACES_H,
+            margin=dict(l=name_margin(gr.index,12),r=44,t=6,b=28) if phone else dict(l=name_margin(gr.index),r=52,t=6,b=30),bargap=0.38,
             xaxis=dict(title=None,range=[0,x.max()*(1.25 if phone else 1.2)],showgrid=True,nticks=4 if phone else None),
             yaxis=dict(title=None,automargin=True,tickfont=dict(color=INK2,size=12.5)),
             transition=TRANSITION)
@@ -742,43 +855,55 @@ def update(period,locs,crimes,mode,months,focus,phone=False):
             hovertemplate="<b>%{customdata[1]:,.0f}</b> per 1,000 a year<br>%{text} · %{customdata[0]:,.0f} offences<extra></extra>",
             customdata=md_rate[["off","rate"]].values)
     # Phones: zoomed out so the whole Territory fits the narrow width.
-    fig_map.update_layout(map_style="carto-darkmatter",map_zoom=3.85 if phone else 4.0,
-        map_center=dict(lat=-19.0,lon=133.5) if phone else dict(lat=-19.2,lon=133.4),paper_bgcolor=SURFACE,hoverlabel=HOVER,
-        height=470 if phone else 398,margin=dict(l=0,r=0,t=0,b=70) if phone else dict(l=0,r=0,t=0,b=0),showlegend=False)
+    fig_map.update_layout(map_style="carto-darkmatter",map_zoom=MAP_VIEW["phone" if phone else "desk"]["zoom"],
+        map_center=MAP_VIEW["phone" if phone else "desk"]["center"],paper_bgcolor=SURFACE,hoverlabel=HOVER,
+        height=470 if phone else PLACES_H-8,margin=dict(l=0,r=0,t=0,b=70) if phone else dict(l=0,r=0,t=0,b=0),showlegend=False)
 
     # (3) replay — one frame per year in the period. The order of places is
     # fixed by their overall rank so each bar can be followed as it grows.
-    fig_replay=replay(d,lo,hi,months,mode,focus,phone)
+    fig_replay=None   # drawn after the year-on-year chart, at the same height
 
     # (4) YoY — same like-for-like window as the headline figure
     piv=pd.DataFrame()
+    change_h=520   # desktop height of both charts in the Change row
     if cw:
         w=d[d["Month number"].isin(cms)&d["Year"].isin([Y0,Y1])]
         piv=w.groupby(["Location","Year"])["Number of offences"].sum().unstack()
+    small=[]
     if cw and {Y0,Y1}.issubset(piv.columns):
         piv=piv.dropna(subset=[Y0,Y1]); piv=piv[piv.index!=UNKNOWN]
+        # A handful of offences turns into a huge percentage (3 → 5 is +67%),
+        # so places below this many in the earlier year are left out.
+        small=piv[piv[Y0]<YOY_MIN].index.tolist(); piv=piv[piv[Y0]>=YOY_MIN]
+        change_h=max(520,20*len(piv)+96)
         piv["y"]=(piv[Y1]-piv[Y0])/piv[Y0]*100; piv=piv.sort_values("y")
         rng=max(abs(piv["y"].min()),abs(piv["y"].max()),1)*(1.45 if phone else 1.25)
         cols=["#6b6b68" if crosses else GOOD if v<0 else BAD for v in piv["y"]]
         if focus: cols=[c if n==focus else SOFT for c,n in zip(cols,piv.index)]
         fig_yoy=go.Figure(go.Bar(x=piv["y"],y=piv.index,orientation="h",marker=dict(color=cols,cornerradius=5),
             text=[f"{v:+.0f}%" for v in piv["y"]],textposition="outside",cliponaxis=False,
-            textfont=dict(size=12 if phone else 11.5,color=INK),
+            textfont=dict(size=12,color=INK),
             customdata=piv[[Y0,Y1]].values,
             hovertemplate="<b>%{x:+.0f}%</b><br>%{y}: %{customdata[0]:,.0f} → %{customdata[1]:,.0f}<extra></extra>"))
         fig_yoy.update_xaxes(range=[-rng,rng],zeroline=True,zerolinecolor="rgba(255,255,255,0.22)",zerolinewidth=1)
-        if phone:
-            # Under the chart, right-aligned, so it can run into the label column.
-            fig_yoy.add_annotation(xref="paper",yref="paper",x=1,y=0,yshift=-34,xanchor="right",yanchor="top",
-                showarrow=False,align="right",font=dict(size=12,color=MUTE),
-                text=f"% change, {cmp_lbl}"+("<br>indicative, spans the change" if crosses else ""))
-        fig_yoy.update_layout(template=T,height=24*len(piv)+80 if phone else max(420,17*len(piv)+76),
-            margin=dict(l=6,r=10,t=6,b=56) if phone else dict(l=134,r=50,t=6,b=46),bargap=0.26,
-            xaxis=dict(nticks=3 if phone else None,tickangle=0,ticksuffix="%" if phone else "",
-                       title=None if phone else f"% change, {cmp_lbl}"+(" · indicative, spans the change" if crosses else "")),
+        # One caption under the chart: what the axis measures, whether it spans
+        # the recording change, and which places were too small to show.
+        cap=[f"% change, {cmp_lbl}"+(" · indicative, spans the change" if crosses and not phone else "")]
+        if crosses and phone: cap.append("indicative, spans the change")
+        if small: cap.append(f"Left out, under {YOY_MIN} offences: "+", ".join(small))
+        # Phones: right-aligned under the chart, so it can run into the label column.
+        fig_yoy.add_annotation(xref="paper",yref="paper",x=1 if phone else 0.5,y=0,yshift=-30,
+            xanchor="right" if phone else "center",yanchor="top",showarrow=False,align="right" if phone else "center",
+            font=dict(size=12,color=MUTE),text="<br>".join(cap))
+        fig_yoy.update_layout(template=T,height=24*len(piv)+62+18*len(cap) if phone else change_h,
+            margin=dict(l=name_margin(piv.index,12),r=10,t=6,b=38+18*len(cap)) if phone
+                   else dict(l=name_margin(piv.index,12),r=50,t=6,b=38+18*len(cap)),bargap=0.3,
+            xaxis=dict(nticks=3 if phone else None,tickangle=0,ticksuffix="%" if phone else "",title=None),
             yaxis=dict(title=None,automargin=True,tickfont=dict(color=INK2,size=12)),transition=TRANSITION)
     else:
         fig_yoy=empty("Needs the same months of the year before in the period")
+
+    fig_replay=replay(d,lo,hi,months,mode,focus,phone,height=None if phone else change_h)
 
     # (5) alcohol & DV
     inv=d.groupby("Location").apply(lambda x:pd.Series({
@@ -787,31 +912,22 @@ def update(period,locs,crimes,mode,months,focus,phone=False):
         include_groups=False)
     fig_alc=go.Figure()
     if len(inv):
-        inv=inv[inv.index!=UNKNOWN].sort_values("DV",ascending=False).head(15).reset_index()
+        inv=inv[inv.index!=UNKNOWN].sort_values("DV",ascending=False).head(12).reset_index()
         op=[1 if not focus or n==focus else 0.25 for n in inv["Location"]]
-        if phone:
-            # Phones: bars run sideways with the place names readable on the
-            # left, instead of fifteen slanted names under narrow columns.
-            for col_,name_,colour in (("Alcohol","Alcohol involved",ACCENT),("DV","Domestic violence",WHITE)):
-                fig_alc.add_bar(y=inv["Location"],x=inv[col_],orientation="h",name=name_,
-                    marker=dict(color=colour,opacity=op,cornerradius=4),
-                    hovertemplate="<b>%{x:,.0f}</b> "+name_.lower()+"<extra></extra>")
-        else:
-            fig_alc.add_bar(x=inv["Location"],y=inv["Alcohol"],name="Alcohol involved",marker=dict(color=ACCENT,opacity=op,cornerradius=5),
-                hovertemplate="<b>%{y:,.0f}</b> alcohol involved<extra></extra>")
-            fig_alc.add_bar(x=inv["Location"],y=inv["DV"],name="Domestic violence",marker=dict(color=WHITE,opacity=op,cornerradius=5),
-                hovertemplate="<b>%{y:,.0f}</b> domestic violence<extra></extra>")
-    if phone:
-        fig_alc.update_layout(template=T,barmode="group",bargap=0.28,bargroupgap=0.08,
-            height=40*max(len(inv),1)+90,margin=dict(l=6,r=14,t=44,b=40),hovermode="y unified",
-            xaxis=dict(title="Offences",tickformat="~s",nticks=5,side="bottom"),
-            yaxis=dict(autorange="reversed",automargin=True,showgrid=False,tickfont=dict(color=INK2,size=12)),
-            legend=dict(orientation="h",y=1.0,yanchor="bottom",x=0,xanchor="left",font=dict(size=12.5)),transition=TRANSITION)
-    else:
-        fig_alc.update_layout(template=T,barmode="group",bargap=0.3,bargroupgap=0.1,
-            height=380,margin=dict(l=58,r=20,t=34,b=92),yaxis_title="Offences",hovermode="x unified",
-            xaxis=dict(tickangle=-40,showgrid=False,tickfont=dict(color=INK2,size=11.5)),
-            legend=dict(orientation="h",y=1.1,x=1,xanchor="right"),transition=TRANSITION)
+        # Bars run sideways so every place name reads level, instead of
+        # slanted names squeezed under narrow columns.
+        for col_,name_,colour in (("Alcohol","Alcohol involved",ACCENT),("DV","Domestic violence",WHITE)):
+            fig_alc.add_bar(y=inv["Location"],x=inv[col_],orientation="h",name=name_,
+                marker=dict(color=colour,opacity=op,cornerradius=4),
+                hovertemplate="<b>%{x:,.0f}</b> "+name_.lower()+"<extra></extra>")
+    fig_alc.update_layout(template=T,barmode="group",bargap=0.28,bargroupgap=0.08,
+        height=40*max(len(inv),1)+90 if phone else PATTERNS_H,
+        margin=dict(l=name_margin(inv["Location"],12) if len(inv) else 6,r=14 if phone else 24,t=44,b=40),
+        hovermode="y unified",
+        xaxis=dict(title="Offences",tickformat="~s",nticks=5,side="bottom"),
+        yaxis=dict(autorange="reversed",automargin=True,showgrid=False,tickfont=dict(color=INK2,size=12)),
+        legend=dict(orientation="h",xref="container",yref="container",x=0.02 if phone else 0.01,y=1,yanchor="top",
+                    xanchor="left",font=dict(size=12.5)),transition=TRANSITION)
 
     # (6) seasonality — indexed to each line's own mean (pattern, not volume).
     # Each calendar month is averaged over the years it appears in, so a
@@ -843,8 +959,9 @@ def update(period,locs,crimes,mode,months,focus,phone=False):
             fig_sea.add_annotation(x=xl,y=y,text=name,xanchor="left",showarrow=False,xshift=10,font=dict(size=11.5,color=col))
     fig_sea.add_hline(y=100,line_color="rgba(255,255,255,0.18)",line_dash="dot")
     if phone:
-        fig_sea.update_layout(template=T,height=350,margin=dict(l=34,r=8,t=8,b=84),showlegend=True,
-            legend=dict(orientation="h",y=-0.13,yanchor="top",x=0,xanchor="left",font=dict(size=12.5),itemwidth=30),
+        fig_sea.update_layout(template=T,height=330,margin=dict(l=40,r=8,t=58,b=30),showlegend=True,
+            legend=dict(orientation="h",xref="container",yref="container",x=0.02,y=1,yanchor="top",xanchor="left",
+                        font=dict(size=12.5),itemwidth=30),
             hovermode="x unified",
             # One letter per month keeps all twelve upright and legible; the
             # tooltip gives the full name.
@@ -852,7 +969,7 @@ def update(period,locs,crimes,mode,months,focus,phone=False):
                        tickfont=dict(size=12,color=INK2)),
             yaxis=dict(nticks=6))
     else:
-        fig_sea.update_layout(template=T,height=380,margin=dict(l=58,r=108,t=10,b=40),showlegend=False,
+        fig_sea.update_layout(template=T,height=PATTERNS_H,margin=dict(l=64,r=108,t=10,b=40),showlegend=False,
             yaxis_title="index (100 = average month)",hovermode="x unified",xaxis=dict(showgrid=False))
 
     # (7) crime fingerprint — share of each place's offences, as a heatmap:
@@ -865,7 +982,9 @@ def update(period,locs,crimes,mode,months,focus,phone=False):
         pct=comp.div(comp.sum(axis=1),axis=0)*100
         # Phones: short crime names standing upright above the columns, the
         # colour key below, and the full names in the tooltip.
-        xlab=[SHORT_CRIME.get(c,c) for c in pct.columns] if phone else list(pct.columns)
+        # Desktop: full names, upright on two lines above the columns.
+        xlab=([SHORT_CRIME.get(c,c) for c in pct.columns] if phone else
+              [c.replace(" & ","&nbsp;&<br>").replace(" ","<br>",1) if " " in c else c for c in pct.columns])
         bar_=(dict(orientation="h",title=dict(text="% of each place's offences",side="top",font=dict(color=INK2,size=12)),
                    tickfont=dict(color=INK2,size=11),thickness=8,len=0.9,ticksuffix="%",outlinewidth=0,
                    x=0.5,xanchor="center",y=-0.01,yanchor="top",ypad=4)
@@ -880,17 +999,19 @@ def update(period,locs,crimes,mode,months,focus,phone=False):
             z=pct.values,x=xlab,y=pct.index,colorscale=HEAT_SCALE,
             xgap=2 if phone else 3,ygap=2 if phone else 3,customdata=np.dstack([comp.values,np.tile(pct.columns,(len(pct),1))]),
             colorbar=bar_,
+            # Desktop cells are wide enough to carry their own percentage.
+            **({} if phone else dict(texttemplate="%{z:.0f}%",textfont=dict(size=11.5,family=FONT))),
             hovertemplate="<b>%{z:.0f}%</b> of offences<br>%{y} · %{customdata[1]}<br>%{customdata[0]:,.0f} offences<extra></extra>"))
         if phone:
-            fig_mix.update_layout(template=T,height=26*len(pct)+170,margin=dict(l=6,r=6,t=6,b=70),
+            fig_mix.update_layout(template=T,height=26*len(pct)+170,margin=dict(l=name_margin(pct.index,12),r=6,t=6,b=70),
                 plot_bgcolor=SURFACE,
                 yaxis=dict(autorange="reversed",automargin=True,showgrid=False,tickfont=dict(color=INK2,size=12)),
                 xaxis=dict(side="top",tickangle=-90,automargin=True,showgrid=False,tickfont=dict(color=INK2,size=12)))
         else:
-            fig_mix.update_layout(template=T,height=24*len(pct)+120,margin=dict(l=150,r=20,t=6,b=90),
+            fig_mix.update_layout(template=T,height=26*len(pct)+70,margin=dict(l=name_margin(pct.index,12),r=10,t=6,b=10),
                 plot_bgcolor=SURFACE,
-                yaxis=dict(autorange="reversed",showgrid=False,tickfont=dict(color=INK2,size=12)),
-                xaxis=dict(side="bottom",tickangle=-25,showgrid=False,tickfont=dict(color=INK2,size=12)))
+                yaxis=dict(autorange="reversed",automargin=True,showgrid=False,tickfont=dict(color=INK2,size=12)),
+                xaxis=dict(side="top",tickangle=0,automargin=True,showgrid=False,tickfont=dict(color=INK2,size=12)))
         if focus in pct.index:
             i=list(pct.index).index(focus)
             fig_mix.add_shape(type="rect",xref="paper",x0=0,x1=1,yref="y",y0=i-0.5,y1=i+0.5,
@@ -900,14 +1021,12 @@ def update(period,locs,crimes,mode,months,focus,phone=False):
 
     if phone:
         for f in (fig_trend,fig_rank,fig_map,fig_replay,fig_yoy,fig_alc,fig_sea,fig_mix): for_touch(f)
-        for f in (fig_rank,fig_replay,fig_yoy,fig_alc,fig_mix):
-            f.update_yaxes(ticks="outside",ticklen=8,tickcolor="rgba(0,0,0,0)")
     return (plabel,tab("p-all"),tab("p-old"),tab("p-new"),banner,trend_title,rank_title,
             total_row,total_sub,tiles,hot_value,ticks(nsel),str(nsel),watch_unit,nfilt,
             *w_children,*w_classes,
             insight,fig_trend,fig_rank,fig_map,fig_replay,fig_yoy,fig_alc,fig_sea,fig_mix)
 
-def replay(d,lo,hi,months,mode,focus,phone=False):
+def replay(d,lo,hi,months,mode,focus,phone=False,height=None):
     years=sorted(set(m//12 for m in window_months(lo,hi,months)))
     by=d.groupby(["Year","Location"]).agg(off=("Number of offences","sum"),pop=("Population","first")).reset_index()
     by=by[by["Location"]!=UNKNOWN]
@@ -939,29 +1058,28 @@ def replay(d,lo,hi,months,mode,focus,phone=False):
                 go.Scatter(**base,y=[order[0]],text=[era(y)+part],textfont=dict(size=12 if phone else 11.5,color=MUTE))]
     fig=go.Figure(data=[bar(years[0]),*label(years[0])],
         frames=[go.Frame(data=[bar(y),*label(y)],name=str(y)) for y in years])
-    fig.update_layout(template=T,height=500 if phone else 540,
-        margin=dict(l=6,r=40,t=6,b=140) if phone else dict(l=124,r=50,t=6,b=124),
+    # Play/Pause is a button in the card head (see the clientside callback), so
+    # only the year slider sits under the chart. Plotly places it as a fraction
+    # of the plot height; it is worked out from pixels so the gap under the
+    # axis labels stays the same at every height.
+    H=height or (470 if phone else 520); T_,B_=6,(96 if phone else 84)
+    below=lambda px: -px/(H-T_-B_)
+    fig.update_layout(template=T,height=H,
+        margin=dict(l=name_margin(order,12),r=40,t=T_,b=B_) if phone else dict(l=name_margin(order,12),r=50,t=T_,b=B_),
         xaxis=dict(range=[0,xmax],title=None,nticks=4 if phone else None),
         yaxis=dict(categoryorder="array",categoryarray=order,automargin=True,tickfont=dict(color=INK2,size=12)),
         bargap=0.3,showlegend=False)
     if len(years)>1:
-        play=dict(frame=dict(duration=1000,redraw=False),transition=dict(duration=600,easing="cubic-in-out"),fromcurrent=True)
         fig.update_layout(
-            updatemenus=[dict(type="buttons",direction="left",x=0,y=-0.07 if phone else -0.09,xanchor="left",yanchor="top",
-                showactive=False,bgcolor="#1a1a1a",bordercolor="#2e2e2e",borderwidth=1,
-                font=dict(size=13 if phone else 12,color=INK,family=FONT),pad=dict(r=10,t=8,l=8,b=8) if phone else dict(r=8,t=6,l=6,b=6),
-                buttons=[dict(label="▶  Play",method="animate",args=[None,play]),
-                         dict(label="❚❚  Pause",method="animate",
-                              args=[[None],dict(frame=dict(duration=0,redraw=False),mode="immediate",transition=dict(duration=0))])])],
-            # The year slider gets its own full-width row under the buttons, so
-            # it keeps its length on a phone instead of being squeezed beside them.
-            sliders=[dict(active=0,x=0,y=-0.2 if phone else -0.17,len=1,xanchor="left",yanchor="top",pad=dict(t=6,b=0,l=0,r=0),currentvalue=dict(visible=False),
-                font=dict(size=11.5 if phone else 10.5,color=MUTE,family=FONT),bgcolor="#2a2a2a",bordercolor="#2a2a2a",borderwidth=0,
+            sliders=[dict(active=0,x=0,y=below(34),len=1,xanchor="left",yanchor="top",
+                pad=dict(t=0,b=0,l=0,r=0),currentvalue=dict(visible=False),
+                font=dict(size=12 if phone else 11.5,color=MUTE,family=FONT),bgcolor="#2a2a2a",bordercolor="#2a2a2a",borderwidth=0,
                 tickcolor="#2a2a2a",activebgcolor=ACCENT,
-                # Phones label every fourth year so the labels never touch.
-                steps=[dict(label=str(y) if (y==years[0] or y==years[-1] or len(years)<(5 if phone else 10)
-                                             or (y-years[0])%(4 if phone else 2)==0 and years[-1]-y>=(2 if phone else 1))
-                            else "",method="animate",
+                # Every year is labelled and Plotly draws every second (or
+                # third...) one so they never touch. Phones use '08-style
+                # years, short enough that every other year, the last one
+                # included, fits.
+                steps=[dict(label=f"’{y%100:02d}" if phone else str(y),method="animate",
                             args=[[str(y)],dict(mode="immediate",frame=dict(duration=0,redraw=False),
                                                 transition=dict(duration=300))]) for y in years])])
     return fig
