@@ -174,7 +174,7 @@ jobs:
       # December. A version push carries the description and subtitle; the
       # title, cover image and file descriptions only change through this.
       - name: Update the Kaggle data card
-        if: steps.publish.outputs.published == 'true'
+        if: steps.publish.outputs.published == 'true' || inputs.redeploy == true
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: python -m pipeline.publish_kaggle --update-metadata

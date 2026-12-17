@@ -460,12 +460,21 @@ def local_md5() -> str:
 def served_md5() -> str:
     """MD5 of the master CSV Kaggle serves to anonymous downloads (the same
     download the dashboard makes), or 'unavailable (...)'."""
-    import hashlib, io, zipfile
+    import hashlib, io, json, zipfile
     from . import portal
     # Anonymous download, so the public owner name is right whatever the
-    # credentials say.
-    url = f"https://www.kaggle.com/api/v1/datasets/download/{KNOWN_OWNER}/{DATASET_SLUG}"
+    # credentials say. The current version is requested by number: the
+    # unversioned link can serve the previous version for hours after a new
+    # one is ready (version 7 was still served after version 8 was live).
+    ref = f"{KNOWN_OWNER}/{DATASET_SLUG}"
+    url = f"https://www.kaggle.com/api/v1/datasets/download/{ref}"
     try:
+        listing = json.loads(portal._get(
+            f"https://www.kaggle.com/api/v1/datasets/list?search={DATASET_SLUG}"))
+        ver = next((d.get("currentVersionNumber") for d in listing
+                    if (d.get("refNullable") or d.get("ref")) == ref), None)
+        if ver:
+            url += f"?datasetVersionNumber={ver}"
         with zipfile.ZipFile(io.BytesIO(portal._get(url))) as z:
             return hashlib.md5(z.read("nt_crime_master.csv")).hexdigest()
     except Exception as exc:

@@ -104,7 +104,12 @@ def _get(url: str, tries: int = 3) -> bytes:
 
 
 def from_kaggle() -> bytes:
-    with zipfile.ZipFile(io.BytesIO(_get(KAGGLE_ZIP))) as z:
+    # Ask for the current version by number. The unversioned link can keep
+    # serving the previous version long after a new one is live: on 17
+    # December 2026 it still served version 7 hours after version 8 was ready.
+    ver = kaggle_version()
+    url = KAGGLE_ZIP + (f"?datasetVersionNumber={ver}" if ver else "")
+    with zipfile.ZipFile(io.BytesIO(_get(url))) as z:
         return z.read("nt_crime_master.csv")
 
 
