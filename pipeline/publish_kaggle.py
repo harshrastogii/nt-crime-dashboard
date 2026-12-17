@@ -420,9 +420,17 @@ def stage_metadata(dest: str, ds_id: str) -> dict:
         "isPrivate": False,
     }
     cover = os.path.join(KAGGLE_DIR, COVER_IMAGE)
+    # The PNG is stored with Git LFS. A checkout without LFS holds a 130-byte
+    # text pointer instead, which Kaggle rejects ("Couldn't recognize the
+    # uploaded file as allowed image type") and the whole update fails.
     if os.path.isfile(cover):
-        shutil.copyfile(cover, os.path.join(dest, COVER_IMAGE))
-        meta["image"] = COVER_IMAGE
+        with open(cover, "rb") as fh:
+            is_png = fh.read(8) == b"\x89PNG\r\n\x1a\n"
+        if is_png:
+            shutil.copyfile(cover, os.path.join(dest, COVER_IMAGE))
+            meta["image"] = COVER_IMAGE
+        else:
+            print(f"  cover image skipped: {COVER_IMAGE} is not a PNG (a Git LFS pointer?)")
     with open(os.path.join(dest, "dataset-metadata.json"), "w") as fh:
         json.dump(meta, fh, indent=2)
     return meta

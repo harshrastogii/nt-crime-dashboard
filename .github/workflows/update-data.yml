@@ -36,6 +36,8 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
+        with:
+          lfs: true   # the cover image is a Git LFS file; without this it is a text pointer
 
       - name: Set up Python
         uses: actions/setup-python@v5
