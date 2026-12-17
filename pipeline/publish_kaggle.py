@@ -33,6 +33,10 @@ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 KAGGLE_DIR = os.path.join(BASE, "kaggle")
 
 DATASET_SLUG = "northern-territory-crime-statistics-2008-2026"
+# The account that owns the published dataset. Used only when the credentials
+# cannot name an account themselves. The Kaggle username differs from the
+# GitHub one (three i's), so it cannot be derived from the repository.
+KNOWN_OWNER = "harshrastogiii"
 
 
 def title(s: dict) -> str:
@@ -81,14 +85,32 @@ def kaggle_username() -> str | None:
                 val = line.split(":", 1)[1].strip()
                 if val and val.lower() != "none":
                     return val
-    except Exception:
-        pass
+        # Say why, instead of failing later with "no credentials". In November
+        # 2026 the CLI could not even start (a dependency was missing), and the
+        # only message was that the username could not be determined.
+        err = (res.stderr or res.stdout).strip().splitlines()
+        if res.returncode != 0 and err:
+            print(f"  kaggle config view failed: {err[-1]}")
+    except Exception as exc:
+        print(f"  kaggle config view failed: {exc}")
     return None
 
 
 def dataset_id() -> str | None:
     user = kaggle_username()
+    if not user and have_credentials()[0]:
+        print(f"  could not read the username from the credentials; using the "
+              f"dataset's owner, {KNOWN_OWNER}")
+        user = KNOWN_OWNER
     return f"{user}/{DATASET_SLUG}" if user else None
+
+
+def cli_works() -> tuple[bool, str]:
+    """Whether the Kaggle CLI can start at all. It imports packages it does not
+    declare as dependencies, so a change elsewhere can break it on install."""
+    res = kaggle_cli(["--version"])
+    out = (res.stdout or res.stderr).strip().splitlines()
+    return res.returncode == 0, (out[-1] if out else f"exit {res.returncode}")
 
 UPLOAD_FILES = ["nt_crime_master.csv", "DATA_DICTIONARY.md", "METHODOLOGY.md"]
 
@@ -429,6 +451,47 @@ def update_metadata() -> int:
     return 0
 
 
+def local_md5() -> str:
+    import hashlib
+    with open(os.path.join(KAGGLE_DIR, "nt_crime_master.csv"), "rb") as fh:
+        return hashlib.md5(fh.read()).hexdigest()
+
+
+def served_md5() -> str:
+    """MD5 of the master CSV Kaggle serves to anonymous downloads (the same
+    download the dashboard makes), or 'unavailable (...)'."""
+    import hashlib, io, zipfile
+    from . import portal
+    # Anonymous download, so the public owner name is right whatever the
+    # credentials say.
+    url = f"https://www.kaggle.com/api/v1/datasets/download/{KNOWN_OWNER}/{DATASET_SLUG}"
+    try:
+        with zipfile.ZipFile(io.BytesIO(portal._get(url))) as z:
+            return hashlib.md5(z.read("nt_crime_master.csv")).hexdigest()
+    except Exception as exc:
+        return f"unavailable ({exc})"
+
+
+def is_live() -> int:
+    """0: Kaggle serves the committed master. 3: it serves something else, so
+    a publish was missed and should be repeated. 4: Kaggle could not be read.
+
+    The daily run calls this when the portal has nothing new. A publish that
+    fails after the data is committed is otherwise never retried, because
+    every later run sees the month already in the repository. That is how
+    September 2026 sat on GitHub for a month without reaching Kaggle."""
+    want, got = local_md5(), served_md5()
+    if got == want:
+        print(f"Kaggle serves the committed release (md5 {want}).")
+        return 0
+    if got.startswith("unavailable"):
+        print(f"Could not read the Kaggle release: {got}")
+        return 4
+    print(f"Kaggle serves md5 {got}, but the committed release is {want}: "
+          "the last publish did not land.")
+    return 3
+
+
 def wait_live(timeout_min: int = 25) -> int:
     """Block until Kaggle serves exactly the local master CSV.
 
@@ -436,17 +499,11 @@ def wait_live(timeout_min: int = 25) -> int:
     an anonymous download still returns the previous release, so anything
     rebuilt from Kaggle in that window (the dashboard) would show stale data.
     """
-    import hashlib, io, time, zipfile
-    from . import portal
-    want = hashlib.md5(open(os.path.join(KAGGLE_DIR, "nt_crime_master.csv"), "rb").read()).hexdigest()
-    url = f"https://www.kaggle.com/api/v1/datasets/download/{dataset_id() or 'harshrastogiii/' + DATASET_SLUG}"
+    import time
+    want = local_md5()
     deadline = time.time() + timeout_min * 60
     while True:
-        try:
-            with zipfile.ZipFile(io.BytesIO(portal._get(url))) as z:
-                got = hashlib.md5(z.read("nt_crime_master.csv")).hexdigest()
-        except Exception as exc:
-            got = f"unavailable ({exc})"
+        got = served_md5()
         if got == want:
             print(f"Kaggle is serving the new release (md5 {want}).")
             return 0
@@ -463,6 +520,8 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--wait-live", action="store_true",
                     help="wait until Kaggle serves the local master CSV")
+    ap.add_argument("--is-live", action="store_true",
+                    help="exit 0 if Kaggle serves the local master CSV, 3 if not, 4 if unreadable")
     ap.add_argument("--update-metadata", action="store_true",
                     help="update the data card only; do not re-upload data")
     ap.add_argument("--message", default="Automated update")
@@ -470,18 +529,29 @@ def main(argv=None):
 
     if args.wait_live:
         return wait_live()
+    if args.is_live:
+        return is_live()
 
     if args.update_metadata:
         ok, where = have_credentials()
         print(f"Kaggle credentials: {'found in ' + where if ok else 'NOT FOUND'}")
         if not ok:
             return 1
+        works, why = cli_works()
+        if not works:
+            print(f"STOP: the Kaggle CLI cannot start: {why}")
+            return 1
         return update_metadata()
 
     ok, where = have_credentials()
     print(f"Kaggle credentials: {'found in ' + where if ok else 'NOT FOUND'}")
+    works, why = cli_works()
+    print(f"Kaggle CLI: {why if works else 'CANNOT START - ' + why}")
     if args.check:
-        return 0 if ok else 1
+        return 0 if ok and works else 1
+    if not works and not args.dry_run:
+        print("STOP: the Kaggle CLI cannot start, so nothing can be uploaded.")
+        return 1
 
     ds_id = dataset_id()
     if not ds_id:

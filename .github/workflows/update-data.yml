@@ -45,7 +45,12 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install "pandas>=2.2" "certifi>=2024.0" "matplotlib>=3.8" pillow kaggle
+          # six: the Kaggle CLI imports it without declaring it. It used to
+          # arrive through python-dateutil, which dropped it in 4.0 (November
+          # 2026); from then on the CLI could not start and nothing reached
+          # Kaggle.
+          pip install "pandas>=2.2" "certifi>=2024.0" "matplotlib>=3.8" pillow kaggle six
+          python -m kaggle --version
 
       - name: Verify commit identity
         run: |
@@ -122,8 +127,30 @@ jobs:
           git commit -m "Update NT crime data through ${{ steps.update.outputs.latest_month_name }}"
           git push
 
+      # Nothing new on the portal. Make sure Kaggle actually has what is
+      # committed: the data is committed before it is published, so a publish
+      # that fails is otherwise never retried (every later run finds the month
+      # already in the repository).
+      - name: Check Kaggle has the committed release
+        id: kaggle
+        if: steps.check.outputs.status == '0' && inputs.redeploy != true && inputs.dry_run != true
+        run: |
+          set +e
+          python -m pipeline.publish_kaggle --is-live
+          code=$?
+          if [ "$code" = "3" ]; then
+            echo "behind=true" >> "$GITHUB_OUTPUT"
+            month=$(python -c "import pandas as pd; d=pd.read_csv('kaggle/nt_crime_master.csv', usecols=['Date'])['Date'].max(); print(pd.Period(d, freq='M').strftime('%B %Y'))")
+            echo "month_name=$month" >> "$GITHUB_OUTPUT"
+            echo "::warning::Kaggle is behind the committed data. Publishing it again."
+          elif [ "$code" = "4" ]; then
+            echo "::warning::Could not read the Kaggle release today. The next run will check again."
+          fi
+          exit 0
+
       - name: Publish the new version to Kaggle
-        if: steps.update.outputs.updated == 'true' && inputs.dry_run != true
+        id: publish
+        if: (steps.update.outputs.updated == 'true' || steps.kaggle.outputs.behind == 'true') && inputs.dry_run != true
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
@@ -134,20 +161,29 @@ jobs:
             exit 0
           fi
           python -m pipeline.publish_kaggle \
-            --message "Update through ${{ steps.update.outputs.latest_month_name }}"
-          # A version push carries the description and subtitle; the title and
-          # cover image only change through the settings endpoint.
-          python -m pipeline.publish_kaggle --update-metadata
+            --message "Update through ${{ steps.update.outputs.latest_month_name || steps.kaggle.outputs.month_name }}"
+          echo "published=true" >> "$GITHUB_OUTPUT"
 
       - name: Wait until Kaggle serves the new release
-        if: (steps.update.outputs.updated == 'true' && inputs.dry_run != true) || inputs.redeploy == true
+        if: steps.publish.outputs.published == 'true' || inputs.redeploy == true
         run: python -m pipeline.publish_kaggle --wait-live
+
+      # After the wait, not straight after the upload: while Kaggle is still
+      # processing the new version, file descriptions sent now land on the old
+      # one, which is why the CSV's description still said June 2026 in
+      # December. A version push carries the description and subtitle; the
+      # title, cover image and file descriptions only change through this.
+      - name: Update the Kaggle data card
+        if: steps.publish.outputs.published == 'true'
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: python -m pipeline.publish_kaggle --update-metadata
 
       # Pushes made by this workflow do not trigger other workflows, so the
       # dashboard deploy has to be started explicitly. It runs only once Kaggle
       # serves the new release, because the dashboard downloads its data there.
       - name: Redeploy the dashboard
-        if: (steps.update.outputs.updated == 'true' && inputs.dry_run != true) || inputs.redeploy == true
+        if: steps.publish.outputs.published == 'true' || inputs.redeploy == true
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run deploy.yml --ref main --repo "$GITHUB_REPOSITORY"
