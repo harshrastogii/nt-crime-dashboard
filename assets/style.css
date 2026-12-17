@@ -1,66 +1,353 @@
-/* Motion and interaction styling for the Territory Crime Atlas.
+/* Territory Crime Atlas - dark design system.
+   Near-black canvas inside a rounded frame, quiet charcoal cards, one hot
+   accent (signal orange) carried by the hero chart, white pills for the
+   active state, and a fine diagonal hatch for empty or secondary surfaces.
    Every animation is switched off for visitors who ask for reduced motion. */
 
-/* Cards rise into place on first load, a beat apart. */
-@keyframes tca-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.tca-card { background: #fff; border: 1px solid #e6e9ee; border-radius: 14px;
-            box-shadow: 0 1px 3px rgba(16,24,40,0.05);
-            animation: tca-rise .5s ease-out both;
-            transition: box-shadow .2s ease, transform .2s ease; }
-.tca-card:hover { box-shadow: 0 6px 18px rgba(16,24,40,0.08); }
-.tca-grid-4 > .tca-card:nth-child(2), .tca-grid-2 > .tca-card:nth-child(2), .tca-steps > div:nth-child(2) { animation-delay: .08s; }
-.tca-grid-4 > .tca-card:nth-child(3), .tca-steps > div:nth-child(3) { animation-delay: .16s; }
-.tca-grid-4 > .tca-card:nth-child(4) { animation-delay: .24s; }
+:root {
+  --bg: #1b1b1b;            /* behind the frame */
+  --frame: #060606;         /* the app canvas */
+  --card: #111111;
+  --card-2: #181818;        /* tiles inside cards */
+  --card-3: #242424;        /* lighter "insight" card */
+  --line: rgba(255,255,255,.07);
+  --line-2: rgba(255,255,255,.12);
+  --ink: #f4f4f2;
+  --ink-2: #c9c9c6;
+  --mute: #8b8b88;
+  --mute-2: #5f5f5d;
+  --accent: #f2471c;
+  --accent-2: #ff6a3d;
+  --good: #3ddc84;
+  --bad: #ff5a3c;
+  --sun: #ffd12e;
+  --r-frame: 44px;
+  --r-card: 30px;
+  --r-tile: 20px;
+  --hatch: repeating-linear-gradient(135deg, rgba(255,255,255,.045) 0 1.5px, transparent 1.5px 8px);
+  --ease: cubic-bezier(.2,.7,.2,1);
 
-.tca-kpi:hover { transform: translateY(-2px); }
+  /* Dash 4 component theme: dropdowns, slider, radio items. Set on :root
+     because dropdown menus render in a portal outside the page. */
+  --Dash-Spacing: 4px;
+  --Dash-Fill-Inverse-Strong: #171717;
+  --Dash-Fill-Inverse-strong: #171717;
+  --Dash-Text-Strong: #f4f4f2;
+  --Dash-Text-Primary: #f4f4f2;
+  --Dash-Text-Weak: #a5a5a2;
+  --Dash-Text-Disabled: #8b8b88;
+  --Dash-Stroke-Strong: #2b2b2b;
+  --Dash-Stroke-Weak: #222;
+  --Dash-Fill-Interactive-Strong: #f2471c;
+  --Dash-Fill-Interactive-Weak: rgba(255,255,255,.06);
+  --Dash-Fill-Disabled: #2a2a2a;
+  --Dash-Fill-Primary-Hover: rgba(255,255,255,.06);
+  --Dash-Fill-Primary-Active: rgba(242,71,28,.16);
+  --Dash-Shading-Weak: rgba(0,0,0,.35);
+  --Dash-Shading-Strong: rgba(0,0,0,.7);
+  --Dash-Tooltip-Background-Color: #0b0b0b;
+  --Dash-Tooltip-Border-Color: #2b2b2b;
+}
 
-/* Each animated card is its own stacking layer, so later cards would paint
-   over the filter panel's open dropdown menus. Keep the panel on top. */
-.tca-controls { position: relative; z-index: 30; }
+html { background: var(--bg); scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+       font-family: "Manrope", "Inter", system-ui, sans-serif;
+       -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+::selection { background: rgba(242,71,28,.35); }
 
-/* While a chart recomputes, keep the previous render visible but dimmed:
-   no skeleton, no layout jump. */
-.tca-card [data-dash-is-loading="true"] { opacity: .5; transition: opacity .15s; }
+/* ---- frame ------------------------------------------------------------- */
+.tca-frame { max-width: 1500px; margin: 22px auto; padding: 10px;
+             border-radius: calc(var(--r-frame) + 10px);
+             background: linear-gradient(180deg, #2c2c2c, #1e1e1e);
+             box-shadow: 0 30px 80px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06); }
+.tca-page { background: var(--frame); border-radius: var(--r-frame);
+            padding: 26px 30px 30px; min-height: 100vh; box-sizing: border-box;
+            font-variant-numeric: tabular-nums; }
+.tca-section { scroll-margin-top: 18px; }
+
+/* ---- top bar ----------------------------------------------------------- */
+.tca-top { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+.tca-brand { display: flex; align-items: center; gap: 12px; height: 58px; padding: 0 22px 0 18px;
+             border-radius: 22px; border: 1px solid var(--line); background: #0c0c0c;
+             color: var(--ink); text-decoration: none; font-size: 21px; font-weight: 600;
+             letter-spacing: -.02em; white-space: nowrap; }
+.tca-brand img { width: 28px; height: 28px; }
+.tca-nav { display: flex; align-items: center; gap: 4px; height: 58px; padding: 0 7px;
+           border-radius: 22px; border: 1px solid var(--line); background: #0c0c0c;
+           overflow-x: auto; scrollbar-width: none; }
+.tca-nav::-webkit-scrollbar { display: none; }
+.tca-nav a { color: var(--ink-2); text-decoration: none; font-size: 15px; font-weight: 500;
+             padding: 12px 20px; border-radius: 16px; white-space: nowrap;
+             transition: background .25s var(--ease), color .25s var(--ease); }
+.tca-nav a:hover { color: var(--ink); background: rgba(255,255,255,.05); }
+.tca-nav a.is-active { background: var(--ink); color: #0b0b0b; font-weight: 600; }
+.tca-top-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.tca-status { display: inline-flex; align-items: center; gap: 9px; height: 58px; padding: 0 20px;
+              border-radius: 22px; border: 1px solid var(--line); background: #0c0c0c;
+              font-size: 13.5px; color: var(--ink-2); white-space: nowrap; }
+.tca-status b { color: var(--ink); font-weight: 600; }
+.tca-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good);
+           box-shadow: 0 0 0 4px rgba(61,220,132,.15); }
+
+/* ---- cards ------------------------------------------------------------- */
+@keyframes tca-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.tca-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-card);
+            position: relative; animation: tca-rise .6s var(--ease) both;
+            transition: border-color .3s var(--ease); }
+.tca-card:hover { border-color: var(--line-2); }
+.tca-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+                 padding: 26px 28px 0; }
+.tca-card-title { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.015em; color: var(--ink); }
+.tca-card-unit { color: var(--mute); font-weight: 500; }
+.tca-count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box;
+             border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; }
+.tca-card-sub { margin: 6px 0 0; font-size: 13px; line-height: 1.55; color: var(--mute); max-width: 62ch; }
+.tca-card-body { padding: 10px 16px 14px; }
+.tca-row { display: grid; gap: 18px; margin-bottom: 18px; }
+.tca-row-2 { grid-template-columns: 1fr 1fr; }
+.tca-row-3 { grid-template-columns: 1.15fr 1.15fr .9fr; }
+.tca-row > .tca-card:nth-child(2) { animation-delay: .07s; }
+.tca-row > .tca-card:nth-child(3) { animation-delay: .14s; }
+
+/* round icon buttons, as in the header of every card */
+.tca-ibtn { width: 46px; height: 46px; flex-shrink: 0; border-radius: 50%; display: inline-grid;
+            place-items: center; border: 1px solid var(--line-2); background: #141414; cursor: pointer;
+            padding: 0; color: var(--ink);
+            transition: background .2s var(--ease), border-color .2s var(--ease), transform .15s var(--ease); }
+.tca-ibtn:hover { background: #1f1f1f; border-color: rgba(255,255,255,.2); }
+.tca-ibtn:active { transform: scale(.94); }
+.tca-ibtn img { width: 18px; height: 18px; }
+.tca-ibtn.is-static { cursor: default; background: transparent; }
+.tca-ibtn.is-static:hover { background: transparent; border-color: var(--line-2); }
+a.tca-ibtn { text-decoration: none; }
+
+/* pills */
+.tca-pill-btn { height: 46px; padding: 0 18px 0 20px; border-radius: 999px; border: 1px solid var(--line-2);
+                background: #141414; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500;
+                display: inline-flex; align-items: center; gap: 10px; cursor: pointer;
+                transition: background .2s var(--ease), border-color .2s var(--ease); }
+.tca-pill-btn:hover { background: #1f1f1f; }
+.tca-pill-btn img { width: 15px; height: 15px; transition: transform .3s var(--ease); }
+.tca-pill-btn.is-open img.chev { transform: rotate(180deg); }
+.tca-badge { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px;
+             border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.tca-badge.good { background: var(--good); color: #062b17; }
+.tca-badge.bad { background: var(--bad); color: #2d0800; }
+.tca-badge.flat { background: #2a2a2a; color: var(--ink-2); }
+.tca-badge.light { background: #fff; color: #0b0b0b; }
+
+button:focus-visible, a:focus-visible, .dash-dropdown:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* ---- hero -------------------------------------------------------------- */
+.tca-hero { padding: 0; }
+.tca-hero-head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 24px 28px 0; }
+.tca-hero-title { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+.tca-meter { display: inline-flex; align-items: center; gap: 14px; height: 46px; padding: 0 18px;
+             border-radius: 999px; background: #161616; border: 1px solid var(--line); margin-left: 26px; }
+.tca-ticks { display: inline-flex; align-items: center; gap: 3px; }
+.tca-ticks i { display: block; width: 3px; height: 16px; border-radius: 2px; background: #3a3a38; }
+.tca-ticks i.on { background: var(--sun); }
+.tca-ticks i.edge { background: #fff; height: 22px; }
+.tca-meter b { font-size: 15px; font-weight: 600; }
+.tca-meter-label { font-size: 14.5px; color: var(--ink-2); }
+.tca-hero-tools { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+
+.tca-hero-grid { display: grid; grid-template-columns: minmax(360px, .92fr) 1.6fr; gap: 26px;
+                 padding: 22px 22px 22px 28px; }
+.tca-total-label { font-size: 14.5px; color: var(--ink-2); margin-top: 30px; }
+.tca-total { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+.tca-total .kpi-value { font-size: 54px; line-height: 1; font-weight: 600; letter-spacing: -.035em; }
+.tca-total-sub { font-size: 13px; color: var(--mute); margin-top: 10px; }
+.tca-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 46px; }
+.tca-tile { background: var(--card-2); border-radius: var(--r-tile); padding: 20px 20px 22px;
+            border: 1px solid rgba(255,255,255,.03); min-width: 0;
+            transition: background .25s var(--ease), transform .25s var(--ease); }
+.tca-tile:hover { background: #1d1d1d; transform: translateY(-2px); }
+.tca-tile-label { display: flex; align-items: center; gap: 9px; font-size: 14px; color: var(--ink-2); }
+.tca-tile-label::before { content: ""; width: 3px; height: 15px; border-radius: 2px; background: var(--c, var(--good)); }
+.tca-tile .kpi-value { font-size: 29px; font-weight: 600; letter-spacing: -.025em; margin-top: 14px;
+                       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tca-tile .kpi-value.is-text { font-size: 23px; line-height: 1.3; letter-spacing: -.02em; margin-top: 15px; }
+.tca-tile-sub { font-size: 12.5px; color: var(--mute); margin-top: 6px; white-space: nowrap;
+                overflow: hidden; text-overflow: ellipsis; }
+
+/* the orange hero chart card */
+.tca-hot { background: linear-gradient(165deg, #f6521f 0%, #f0461b 55%, #e63e16 100%);
+           border-radius: 28px; padding: 26px 26px 12px; color: #fff; position: relative; overflow: hidden;
+           box-shadow: 0 24px 60px -24px rgba(242,71,28,.55), inset 0 1px 0 rgba(255,255,255,.25); }
+.tca-hot-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.tca-hot-head > div:first-child { min-width: 0; }
+.tca-hot-label { font-size: 15px; font-weight: 500; opacity: .95; }
+.tca-hot-value { display: flex; align-items: center; gap: 14px; margin-top: 12px; flex-wrap: wrap; }
+.tca-hot-value .kpi-value { font-size: 50px; line-height: 1; font-weight: 600; letter-spacing: -.035em; }
+.tca-hot-value small { font-size: 15px; font-weight: 500; opacity: .85; }
+.tca-tabs { display: flex; gap: 2px; margin-left: auto; flex-shrink: 0; margin-top: -4px; }
+.tca-tab { background: none; border: 0; color: rgba(255,255,255,.82); font: inherit; font-size: 13.5px;
+           font-weight: 600; padding: 6px 10px 9px; cursor: pointer; position: relative; border-radius: 8px;
+           transition: color .2s var(--ease); }
+.tca-tab:hover { color: #fff; }
+.tca-tab::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px;
+                  border-radius: 2px; background: #fff; transform: scaleX(0);
+                  transition: transform .3s var(--ease); }
+.tca-tab.is-active { color: #fff; }
+.tca-tab.is-active::after { transform: scaleX(1); }
+.tca-hot-legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12px; color: rgba(255,255,255,.88);
+                  padding: 2px 4px 6px; }
+.tca-hot-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.tca-hot-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+
+/* filters drawer */
+.tca-filters { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s var(--ease); }
+.tca-filters.is-open { grid-template-rows: 1fr; }
+.tca-filters > div { overflow: hidden; }
+.tca-filters.is-open > div { overflow: visible; }
+.tca-filters-inner { margin: 20px 28px 0; padding: 20px 22px 18px; border-radius: 24px;
+                     background: #0c0c0c; border: 1px solid var(--line); }
+.tca-filter-row { display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-end; }
+.tca-field { display: flex; flex-direction: column; gap: 8px; min-width: 190px; flex: 1 1 190px; }
+.tca-field label, .tca-label { font-size: 12px; font-weight: 600; color: var(--mute); letter-spacing: .04em; }
+.tca-period { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+              margin-top: 20px; }
+.tca-period-value { font-size: 14px; font-weight: 600; color: var(--ink); }
+.tca-filters-inner { position: relative; z-index: 40; }
+
+/* dropdown pills (Dash 4) */
+.tca-page .dash-dropdown { height: 46px; border-radius: 999px !important; padding: 0 16px 0 18px !important;
+                           border: 1px solid var(--line-2) !important; background: #141414 !important;
+                           font-size: 14px; color: var(--ink); cursor: pointer;
+                           transition: border-color .2s var(--ease), background .2s var(--ease); }
+.tca-page .dash-dropdown:hover { background: #1b1b1b !important; border-color: rgba(255,255,255,.2) !important; }
+.tca-page .dash-dropdown-grid-container { height: 100%; }
+.dash-dropdown-content { border-radius: 18px !important; border: 1px solid #2b2b2b !important;
+                         background: #141414 !important; padding: 6px 0; color: var(--ink);
+                         font-family: "Manrope", "Inter", system-ui, sans-serif; font-size: 14px; }
+.dash-dropdown-option { box-shadow: none !important; margin: 0 6px; border-radius: 12px; }
+.dash-dropdown-option:hover, .dash-dropdown-option[data-highlighted] { background: rgba(255,255,255,.06); }
+.dash-dropdown-search-container { border-radius: 12px !important; }
+.dash-dropdown-value-count { background: #2a2a2a !important; color: var(--ink) !important; border-radius: 999px !important;
+                             padding: 2px 9px !important; }
+
+/* segmented control for "rank places by" */
+.tca-seg { display: inline-flex !important; padding: 4px; border-radius: 999px; background: #141414;
+           border: 1px solid var(--line-2); height: 46px; box-sizing: border-box; align-items: center; }
+.tca-seg .dash-options-list-option { margin: 0 !important; padding: 0 16px !important; height: 36px;
+                                     align-items: center !important; border-radius: 999px; background: transparent;
+                                     color: var(--ink-2); font-size: 13.5px; font-weight: 500;
+                                     transition: background .25s var(--ease), color .25s var(--ease); }
+.tca-seg .dash-options-list-option:hover { color: var(--ink) !important; }
+.tca-seg .dash-options-list-option.selected { background: var(--ink); color: #0b0b0b !important; font-weight: 600; }
+.tca-seg .dash-options-list-option-wrapper { display: none; }
+.tca-seg input { position: absolute; opacity: 0; pointer-events: none; }
+
+/* period slider */
+.tca-page .dash-slider-root { padding: 20px 0 16px; }
+.tca-page .dash-slider-track { height: 6px; background: #262626; }
+.tca-page .dash-slider-range { background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+.tca-page .dash-slider-thumb { width: 22px; height: 22px; background: #fff; border: 5px solid var(--accent);
+                               box-shadow: 0 0 0 6px rgba(242,71,28,.18); }
+.tca-page .dash-slider-mark { color: var(--mute) !important; font-size: 11.5px !important; }
+.tca-page .dash-slider-mark::before { display: none; }
+.tca-page .dash-slider-mark-outside-selection { color: var(--mute-2) !important; }
+
+/* ---- places to watch --------------------------------------------------- */
+.tca-watch { display: flex; align-items: center; padding: 18px 18px 18px 28px; margin-bottom: 18px; gap: 0; }
+.tca-watch-title { font-size: 16px; font-weight: 500; color: var(--ink-2); padding-right: 26px;
+                   border-right: 1px solid var(--line-2); white-space: nowrap; line-height: 1.35; }
+.tca-watch-title small { display: block; font-size: 12px; color: var(--mute); font-weight: 500; }
+.tca-watch-items { display: grid; grid-template-columns: repeat(4, 1fr); flex: 1; min-width: 0; }
+.tca-witem { display: flex; align-items: center; gap: 13px; padding: 6px 18px; border: 0; background: none;
+             color: var(--ink); font: inherit; text-align: left; cursor: pointer; min-width: 0;
+             border-right: 1px solid var(--line); border-radius: 0;
+             transition: background .25s var(--ease); }
+.tca-witem:last-child { border-right: 0; }
+.tca-witem:hover .tca-wbadge { transform: scale(1.06); }
+.tca-witem.is-focus .tca-wbadge { box-shadow: 0 0 0 3px var(--frame), 0 0 0 5px var(--accent); }
+.tca-wbadge { width: 54px; height: 54px; border-radius: 50%; flex-shrink: 0; display: grid; place-items: center;
+              font-size: 17px; font-weight: 700; letter-spacing: -.02em; color: #0b0b0b; background: #fff;
+              transition: transform .3s var(--ease), box-shadow .3s var(--ease); }
+.tca-wtext { min-width: 0; }
+.tca-wname { font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+.tca-wvals { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; white-space: nowrap; }
+.tca-wvals b { font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+.tca-wvals .up { color: var(--bad); font-size: 14px; font-weight: 600; }
+.tca-wvals .down { color: var(--good); font-size: 14px; font-weight: 600; }
+.tca-wvals .flat { color: var(--mute); font-size: 14px; font-weight: 600; }
+.tca-wunit { font-size: 11.5px; color: var(--mute); margin-top: 3px; white-space: nowrap; }
+.tca-spark { width: 78px; height: 38px; margin-left: auto; flex-shrink: 0; }
+
+/* ---- insight card ------------------------------------------------------ */
+.tca-insight { background: var(--card-3); border-color: rgba(255,255,255,.06); display: flex; flex-direction: column; }
+.tca-insight ul { margin: 0; padding: 4px 28px 0 28px; list-style: none; font-size: 15px; line-height: 1.6; color: #cfcfcc; }
+.tca-insight li { padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.tca-insight li:last-child { border-bottom: 0; }
+.tca-insight li b { color: #fff; font-weight: 700; }
+.tca-insight-foot { margin: auto 18px 18px; padding: 14px 18px; border-radius: 22px; background: #121212;
+                    display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--mute); }
+.tca-insight-foot .tca-wbadge { width: 40px; height: 40px; font-size: 12px; }
+.tca-steps { display: grid; gap: 6px; padding: 4px 18px 18px; }
+.tca-step { display: flex; gap: 12px; align-items: center; padding: 9px 12px; border-radius: 16px; background: #1b1b1b; }
+.tca-step .tca-ibtn { width: 38px; height: 38px; }
+.tca-step .tca-ibtn img { width: 16px; height: 16px; }
+.tca-step b { display: block; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.tca-step span { font-size: 12px; color: var(--mute); line-height: 1.4; }
+
+/* ---- focus banner ------------------------------------------------------ */
+@keyframes tca-pop { from { opacity: 0; transform: translateY(-6px) scale(.985); } to { opacity: 1; transform: none; } }
+.tca-focus { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; padding: 10px 10px 10px 20px;
+             border-radius: 999px; background: #fff; color: #0b0b0b; font-size: 14.5px;
+             animation: tca-pop .35s var(--ease) both; }
+.tca-focus img { width: 18px; height: 18px; filter: invert(1); }
+.tca-focus button { margin-left: auto; height: 40px; padding: 0 18px; border-radius: 999px; border: 0;
+                    background: #0b0b0b; color: #fff; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.tca-focus button:hover { background: #222; }
+
+/* ---- notes ------------------------------------------------------------- */
+.tca-notes { padding: 26px 28px; background-image: var(--hatch); font-size: 13px; line-height: 1.7; color: var(--mute); }
+.tca-notes strong { color: var(--ink); font-weight: 600; }
+.tca-source { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--mute-2); }
+
+/* charts */
 .tca-card .dash-graph { transition: opacity .3s; }
-
-/* Charts that react to clicks show a pointer. */
+.tca-card [data-dash-is-loading="true"] { opacity: .45; transition: opacity .15s; }
 .tca-clickable .nsewdrag, .tca-clickable .maplibregl-canvas { cursor: pointer !important; }
+.tca-map-wrap { margin: 12px 18px 18px; border-radius: 22px; overflow: hidden; border: 1px solid var(--line); }
+.js-plotly-plot .plotly .modebar { display: none !important; }
 
-/* Buttons */
-.tca-btn { border: 1px solid #d9dee4; background: #fff; color: #1f2733; border-radius: 999px;
-           padding: 6px 13px; font: inherit; font-size: 12.5px; cursor: pointer;
-           display: inline-flex; align-items: center; gap: 6px;
-           transition: background .15s, border-color .15s, color .15s, transform .1s; }
-.tca-btn:hover { border-color: #0d6e7d; color: #0d6e7d; }
-.tca-btn:active { transform: scale(.97); }
-.tca-btn:focus-visible { outline: 2px solid #008c9e; outline-offset: 2px; }
-.tca-btn.is-active { background: #0d6e7d; border-color: #0d6e7d; color: #fff; }
-.tca-btn img { width: 14px; height: 14px; }
-
-/* Focus banner */
-@keyframes tca-pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
-.tca-focus { animation: tca-pop .25s ease-out both; }
-
-/* Period slider handles in the brand colour. */
-.tca-card .rc-slider-track, .tca-card .dash-slider-range { background-color: #0d6e7d !important; }
-.tca-card .rc-slider-handle, .tca-card .dash-slider-thumb { border-color: #0d6e7d !important; background-color: #0d6e7d !important; }
-
-/* Shrink the map's tile attribution: the credit stays visible (a Carto/OSM
-   licence requirement) without dominating the card. */
-.maplibregl-ctrl-attrib, .mapboxgl-ctrl-attrib,
-.maplibregl-ctrl-attrib-inner, .mapboxgl-ctrl-attrib-inner {
-  font-size: 9px !important; line-height: 12px !important; color: #9aa0aa !important;
-  background: rgba(255,255,255,0.6) !important; padding: 0 4px !important; }
-.maplibregl-ctrl-attrib a, .mapboxgl-ctrl-attrib a { color: #9aa0aa !important; }
+/* map attribution: visible (Carto/OSM licence), small, dark */
+.maplibregl-ctrl-attrib, .mapboxgl-ctrl-attrib, .maplibregl-ctrl-attrib-inner, .mapboxgl-ctrl-attrib-inner {
+  font-size: 9px !important; line-height: 12px !important; color: #777 !important;
+  background: rgba(0,0,0,.55) !important; padding: 0 5px !important; }
+.maplibregl-ctrl-attrib a, .mapboxgl-ctrl-attrib a { color: #888 !important; }
 .maplibregl-ctrl-bottom-right { bottom: 2px !important; right: 2px !important; }
 .maplibregl-ctrl-attrib-button, .mapboxgl-ctrl-attrib-button { display: none !important; }
-.maplibregl-ctrl-attrib.maplibregl-compact, .mapboxgl-ctrl-attrib.mapboxgl-compact {
-  min-height: auto !important; padding: 0 4px !important; }
-.maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner,
-.maplibregl-ctrl-attrib-inner { display: block !important; }
+.maplibregl-ctrl-attrib.maplibregl-compact, .mapboxgl-ctrl-attrib.mapboxgl-compact { min-height: auto !important; padding: 0 5px !important; }
+.maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner, .maplibregl-ctrl-attrib-inner { display: block !important; }
+
+.tca-foot { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 20px 6px 0;
+            font-size: 12px; color: var(--mute-2); }
+.tca-foot a { color: var(--mute); }
 
 @media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
   .tca-card, .tca-focus { animation: none !important; }
-  .tca-card, .tca-btn { transition: none !important; }
-  .tca-kpi:hover { transform: none; }
+  * { transition: none !important; }
 }
+
+/* dropdown menu details: same type as the page, accent checkboxes */
+.dash-dropdown-content, .dash-dropdown-content * { font-family: "Manrope", "Inter", system-ui, sans-serif !important; }
+.dash-dropdown-content input[type="checkbox"], .dash-dropdown-content input[type="radio"] {
+  accent-color: var(--accent); width: 15px; height: 15px; }
+.dash-dropdown-search { color: var(--ink) !important; font-size: 14px !important; }
+.dash-dropdown-action-button { color: var(--ink-2) !important; }
+.dash-dropdown-action-button:hover { color: var(--accent) !important; }
+
+/* notes as short points */
+.tca-notes > strong { display: block; margin-bottom: 6px; font-size: 14px; }
+.tca-notes-list { margin: 0; padding: 0 0 0 18px; display: grid; gap: 6px; }
+.tca-notes-list li::marker { color: var(--accent); }
+
+/* Grid and flex children may shrink below their content. Without this a chart
+   drawn wide (e.g. before a phone rotates) holds its card open at that width,
+   and Plotly, measuring the card, keeps drawing it wide. */
+.tca-row > *, .tca-hero-grid > *, .tca-card-body, .tca-map-wrap, .tca-hot { min-width: 0; }

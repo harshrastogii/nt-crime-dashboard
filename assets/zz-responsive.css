@@ -1,0 +1,133 @@
+/* Responsive steps for the dark layout. Named zz- so Dash loads it after style.css (assets load in
+   alphabetical order) and these rules win. */
+
+@media (max-width: 1280px) {
+  .tca-row-3 { grid-template-columns: 1fr 1fr; }
+  .tca-row-3 > .tca-insight { grid-column: 1 / -1; }
+  .tca-watch-items { grid-template-columns: repeat(2, 1fr); row-gap: 14px; }
+  .tca-witem:nth-child(2) { border-right: 0; }
+  .tca-meter { margin-left: 0; }
+}
+
+@media (max-width: 1100px) {
+  .tca-hero-grid { grid-template-columns: 1fr; }
+  .tca-total-label { margin-top: 6px; }
+  .tca-tiles { grid-template-columns: repeat(4, 1fr); margin-top: 28px; }
+  .tca-top { flex-wrap: wrap; }
+  .tca-nav { order: 3; flex: 1 1 100%; }
+  .tca-top-actions { margin-left: auto; }
+}
+
+@media (max-width: 820px) {
+  .tca-frame { margin: 0; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .tca-page { border-radius: 0; padding: 16px 14px 24px; }
+  .tca-row-2, .tca-row-3 { grid-template-columns: 1fr; }
+  .tca-tiles { grid-template-columns: 1fr 1fr; }
+  .tca-hero-head, .tca-card-head { padding: 20px 20px 0; }
+  .tca-hero-grid { padding: 18px 16px 16px; gap: 18px; }
+  .tca-filters-inner { margin: 16px 16px 0; padding: 16px; }
+  .tca-hero-tools { margin-left: 0; }
+  .tca-total .kpi-value { font-size: 42px; }
+  .tca-hot { padding: 20px 16px 8px; border-radius: 24px; }
+  .tca-hot-value .kpi-value { font-size: 38px; }
+  .tca-watch { flex-direction: column; align-items: stretch; padding: 18px; }
+  .tca-watch-title { border-right: 0; padding: 0 0 12px; border-bottom: 1px solid var(--line-2); }
+  .tca-watch-items { grid-template-columns: 1fr; }
+  .tca-witem { border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 4px; }
+  .tca-witem:last-child { border-bottom: 0; }
+  .tca-brand { height: 50px; font-size: 18px; }
+  .tca-nav { height: 52px; }
+  .tca-status { display: none; }
+  .tca-field { min-width: 100%; }
+  .js-plotly-plot, .plot-container { width: 100% !important; }
+}
+
+@media (max-width: 480px) {
+  .tca-tiles { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tca-tile { padding: 16px 14px; min-height: 0; }
+  .tca-tile .kpi-value { font-size: 24px; margin-top: 10px; }
+  .tca-tile .kpi-value.is-text { font-size: 17px; white-space: normal; line-height: 1.25; }
+  .tca-tile-label { font-size: 12.5px; }
+  .tca-tile-sub { font-size: 11.5px; }
+  .tca-total .kpi-value { font-size: 38px; }
+}
+
+/* Phones: let the section nav scroll sideways rather than widen the page. */
+@media (max-width: 820px) {
+  html, body { overflow-x: hidden; }
+  .tca-nav { overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
+  .tca-nav::-webkit-scrollbar { display: none; }
+  .tca-nav a { flex-shrink: 0; }
+  .tca-hero-head { flex-wrap: wrap; gap: 14px; }
+  .tca-meter { order: 3; flex: 1 1 100%; justify-content: flex-start; }
+  .tca-hot-head { flex-direction: column; }
+  .tca-tabs { margin-left: 0; overflow-x: auto; max-width: 100%; }
+  .tca-total-sub { white-space: normal; }
+}
+@media (max-width: 820px) {
+  .tca-tabs { scrollbar-width: none; }
+  .tca-tab { white-space: nowrap; font-size: 12.5px; padding-left: 10px; padding-right: 10px; }
+}
+
+/* ---- phones: readability pass --------------------------------------------
+   Nothing below 12px, the charts get nearly the full screen width, touch
+   targets at least 44px, and the page never scrolls sideways. */
+@media (max-width: 720px) {
+  body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  .tca-page { padding: 12px 10px 28px; }
+  .tca-card { border-radius: 24px; }
+  .tca-card-head { padding: 20px 18px 0; gap: 12px; }
+  .tca-card-title { font-size: 17.5px; line-height: 1.3; }
+  .tca-card-sub { font-size: 13.5px; line-height: 1.5; }
+  .tca-card-body { padding: 8px 6px 10px; }
+  .tca-map-wrap { margin: 14px 10px 10px; }
+  .tca-ibtn { width: 44px; height: 44px; }
+  .tca-row { gap: 12px; margin-bottom: 12px; }
+
+  /* header */
+  .tca-top { gap: 10px; margin-bottom: 12px; }
+  .tca-brand { font-size: 17px; padding: 0 18px 0 12px; }
+  .tca-nav a { font-size: 14px; padding: 0 16px; }
+
+  /* overview */
+  .tca-hero-title { font-size: 21px; }
+  .tca-meter-label { font-size: 12.5px; }
+  .tca-total-label, .tca-total-sub { font-size: 13px; }
+  .tca-tile-sub, .tca-wunit { font-size: 12px; }
+  .tca-hot-label { font-size: 13.5px; }
+  .tca-hot-legend { font-size: 12.5px; gap: 8px 16px; }
+
+  /* filters: labels and the period line readable, slider labels thinned */
+  .tca-period-value { font-size: 13px; line-height: 1.45; }
+  .tca-page .dash-slider-mark { font-size: 12px !important; }
+  /* every fourth year (2008, 2012 ... 2020) plus the last one */
+  .tca-page .dash-slider-mark:nth-child(even of .dash-slider-mark),
+  .tca-page .dash-slider-mark:nth-last-child(2 of .dash-slider-mark) { visibility: hidden; }
+  /* the first and last years sit under the two handles; the period line above spells them out */
+  .tca-page .dash-slider-mark:nth-child(1 of .dash-slider-mark),
+  .tca-page .dash-slider-mark:nth-last-child(1 of .dash-slider-mark) { visibility: hidden; }
+  .tca-seg .dash-options-list-option { min-height: 44px; }
+
+  /* town strip: a two-column grid per town so long numbers never collide */
+  .tca-witem { gap: 12px; padding: 12px 2px; min-height: 64px; }
+  .tca-wname { font-size: 14.5px; }
+  .tca-wvals b { font-size: 19px; }
+  .tca-spark { width: 84px; height: 40px; }
+
+  /* takeaways and notes */
+  .tca-insight li { font-size: 14.5px; line-height: 1.55; }
+  .tca-step span { font-size: 12.5px; }
+  .tca-notes { padding: 20px 18px; font-size: 13.5px; line-height: 1.65; }
+  .tca-source { font-size: 12.5px; }
+  .tca-foot { flex-direction: column; gap: 8px; font-size: 12.5px; padding: 18px 8px 0; }
+  .tca-focus { flex-wrap: wrap; border-radius: 22px; padding: 12px 12px 12px 16px; font-size: 13.5px; }
+  .tca-focus button { width: 100%; height: 42px; }
+
+  /* charts: a finger on a chart scrolls the page (the charts do not zoom on phones) */
+  .js-plotly-plot .plotly .nsewdrag, .js-plotly-plot .plotly .drag { touch-action: pan-y !important; }
+}
+@media (max-width: 720px) {
+  /* the section nav scrolls sideways; fade its edge so that is visible */
+  .tca-nav { -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent);
+             mask-image: linear-gradient(90deg, #000 82%, transparent); scroll-behavior: smooth; }
+}
